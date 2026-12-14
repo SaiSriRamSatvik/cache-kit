@@ -1,25 +1,17 @@
 #pragma once
 
+#include "stats.hpp"
+#include "policies/lru.hpp"
+
 #include <cstddef>
+#include <functional>
 
 namespace cachekit {
-struct Stats {
-    std::size_t hits = 0;
-    std::size_t misses = 0;
-    std::size_t evictions = 0;
-    double hit_rate() const {
-        const std::size_t lookups = hits + misses;
-        if (lookups == 0) {
-            return 0.0;
-        }
 
-        return static_cast<double>(hits)/lookups;
-    }
-    Stats& operator+=(const Stats& other) {
-        hits += other.hits;
-        misses += other.misses;
-        evictions += other.evictions;
-        return *this;
-    }
-};
-} 
+// Default cache implementation. Cache uses least-recently-used eviction;
+// use LruCache directly when you want to name the policy explicitly.
+template <typename Key, typename Value, typename Hash = std::hash<Key>,
+          typename KeyEqual = std::equal_to<Key>>
+using Cache = LruCache<Key, Value, Hash, KeyEqual>;
+
+} // namespace cachekit
