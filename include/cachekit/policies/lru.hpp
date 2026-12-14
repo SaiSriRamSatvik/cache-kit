@@ -1,70 +1,39 @@
 #pragma once
 
-#include "../stats.hpp"
+#include "../cache.hpp"
 
 #include <cstddef>
 #include <functional>
 #include <list>
+#include <optional>
 #include <unordered_map>
 #include <utility>
 
 namespace cachekit {
 
-// A fixed-capacity cache that evicts the least recently used entry first.
-// Pointers returned by get() or peek() stay valid until the entry is erased
-// or evicted.
+// Least-recently-used cache implementing the common ICache interface.
 template <typename Key, typename Value, typename Hash = std::hash<Key>,
           typename KeyEqual = std::equal_to<Key>>
-class LruCache {
+class LruCache : public ICache<Key, Value> {
 public:
     explicit LruCache(std::size_t capacity,
                       const Hash& hash = Hash(),
                       const KeyEqual& key_equal = KeyEqual())
         : capacity_(capacity), index_(0, hash, key_equal) {}
 
-    Value* get(const Key& key) {
+    std::optional<Value> get(const Key& key) override {
         typename Index::iterator found = index_.find(key);
         if (found == index_.end()) {
             ++stats_.misses;
-            return 0;
+            return std::nullopt;
         }
 
         touch(found->second);
         ++stats_.hits;
-        return &found->second->second;
+        return found->second->second;
     }
 
-    const Value* peek(const Key& key) const {
-        typename Index::const_iterator found = index_.find(key);
-        return found == index_.end() ? 0 : &found->second->second;
-    }
-
-    bool contains(const Key& key) const {
-        return index_.find(key) != index_.end();
-    }
-
-    void put(const Key& key, const Value& value) {
-        typename Index::iterator found = index_.find(key);
-        if (found != index_.end()) {
-            found->second->second = value;
-            touch(found->second);
-            return;
-        }
-        if (capacity_ == 0) {
-            return;
-        }
-
-        entries_.push_front(Entry(key, value));
-        try {
-            index_.insert(std::make_pair(entries_.front().first, entries_.begin()));
-        } catch (...) {
-            entries_.pop_front();
-            throw;
-        }
-        evict_if_needed();
-    }
-
-    void put(Key&& key, Value&& value) {
+    void put(const Key& key, Value value) override {
         typename Index::iterator found = index_.find(key);
         if (found != index_.end()) {
             found->second->second = std::move(value);
@@ -75,14 +44,18 @@ public:
             return;
         }
 
-        entries_.push_front(Entry(std::move(key), std::move(value)));
+        entries_.emplace_front(key, std::move(value));
         try {
-            index_.insert(std::make_pair(entries_.front().first, entries_.begin()));
+            index_.emplace(entries_.front().first, entries_.begin());
         } catch (...) {
             entries_.pop_front();
             throw;
         }
         evict_if_needed();
+    }
+
+    bool contains(const Key& key) const {
+        return index_.find(key) != index_.end();
     }
 
     bool erase(const Key& key) {
@@ -95,26 +68,24 @@ public:
         return true;
     }
 
-    void clear() {
+    std::size_t size() const override { return entries_.size(); }
+    std::size_t capacity() const override { return capacity_; }
+    bool empty() const { return entries_.empty(); }
+    Stats stats() const override { return stats_; }
+
+    void clear() override {
         index_.clear();
         entries_.clear();
     }
 
     void reset_stats() { stats_ = Stats(); }
 
-    std::size_t size() const { return entries_.size(); }
-    std::size_t capacity() const { return capacity_; }
-    bool empty() const { return entries_.empty(); }
-
-    const Stats& stats() const { return stats_; }
-
 private:
-    typedef std::pair<Key, Value> Entry;
-    typedef std::list<Entry> Entries;
-    typedef typename Entries::iterator EntryIterator;
-    typedef std::unordered_map<Key, EntryIterator, Hash, KeyEqual> Index;
+    using Entry = std::pair<Key, Value>;
+    using Entries = std::list<Entry>;
+    using Index = std::unordered_map<Key, typename Entries::iterator, Hash, KeyEqual>;
 
-    void touch(EntryIterator entry) {
+    void touch(typename Entries::iterator entry) {
         entries_.splice(entries_.begin(), entries_, entry);
     }
 
