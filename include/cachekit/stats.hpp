@@ -3,7 +3,6 @@
 #include <cstddef>
 
 namespace cachekit {
-
 struct Stats {
     std::size_t hits = 0;
     std::size_t misses = 0;
@@ -23,5 +22,4 @@ struct Stats {
         return *this;
     }
 };
-
-} // namespace cachekit
+} 
