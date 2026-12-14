@@ -1,17 +1,19 @@
 #pragma once
 
 #include "stats.hpp"
-#include "policies/lru.hpp"
-
 #include <cstddef>
-#include <functional>
+#include <optional>
 
 namespace cachekit {
-
-// Default cache implementation. Cache uses least-recently-used eviction;
-// use LruCache directly when you want to name the policy explicitly.
-template <typename Key, typename Value, typename Hash = std::hash<Key>,
-          typename KeyEqual = std::equal_to<Key>>
-using Cache = LruCache<Key, Value, Hash, KeyEqual>;
-
-} // namespace cachekit
+template <typename K, typename V>
+class ICache {
+public:
+    virtual ~ICache() = default;
+    virtual std::optional<V> get(const K& key) = 0;
+    virtual void put(const K& key, V value) = 0;
+    virtual std::size_t size() const = 0;
+    virtual std::size_t capacity() const = 0;
+    virtual Stats stats() const = 0;
+    virtual void clear() = 0;
+};
+}
