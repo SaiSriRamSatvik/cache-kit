@@ -1,25 +1,19 @@
 #pragma once
 
+#include "stats.hpp"
 #include <cstddef>
+#include <optional>
 
 namespace cachekit {
-struct Stats {
-    std::size_t hits = 0;
-    std::size_t misses = 0;
-    std::size_t evictions = 0;
-    double hit_rate() const {
-        const std::size_t lookups = hits + misses;
-        if (lookups == 0) {
-            return 0.0;
-        }
-
-        return static_cast<double>(hits)/lookups;
-    }
-    Stats& operator+=(const Stats& other) {
-        hits += other.hits;
-        misses += other.misses;
-        evictions += other.evictions;
-        return *this;
-    }
+template <typename K, typename V>
+class ICache {
+public:
+    virtual ~ICache() = default;
+    virtual std::optional<V> get(const K& key) = 0;
+    virtual void put(const K& key, V value) = 0;
+    virtual std::size_t size() const = 0;
+    virtual std::size_t capacity() const = 0;
+    virtual Stats stats() const = 0;
+    virtual void clear() = 0;
 };
-} 
+}
