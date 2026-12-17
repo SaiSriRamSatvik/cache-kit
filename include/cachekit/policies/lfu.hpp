@@ -43,9 +43,11 @@ public:
             return;
         }
 
-        entries_.emplace(key, Entry(std::move(value), 1, next_sequence()));
+        typename Index::iterator inserted =
+            entries_.emplace(key, Entry(std::move(value), 1, next_sequence())).first;
         if (entries_.size() > capacity_) {
-            evict_least_frequent();
+            // The new item must be admitted even when it starts with frequency 1.
+            evict_least_frequent(inserted);
         }
     }
 
@@ -79,9 +81,15 @@ private:
         return ++sequence_;
     }
 
-    void evict_least_frequent() {
+    void evict_least_frequent(typename Index::iterator protected_entry) {
         typename Index::iterator victim = entries_.begin();
+        if (victim == protected_entry) {
+            ++victim;
+        }
         for (typename Index::iterator it = entries_.begin(); it != entries_.end(); ++it) {
+            if (it == protected_entry) {
+                continue;
+            }
             if (it->second.frequency < victim->second.frequency ||
                 (it->second.frequency == victim->second.frequency &&
                  it->second.last_used < victim->second.last_used)) {
